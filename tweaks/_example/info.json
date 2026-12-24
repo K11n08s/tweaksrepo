@@ -1,0 +1,11 @@
+{
+  "description": "A longer description of the tweak. **Markdown** works here.\n\n### Features\n- First feature\n- Second feature",
+  "compatibility": "iOS 15.0 - 16.7",
+  "source_code": "",
+  "support": "",
+  "donate": "",
+  "changelog": [
+    { "version": "1.0.1", "changes": ["Fixed a crash"] },
+    { "version": "1.0.0", "changes": ["Initial release"] }
+  ]
+}
