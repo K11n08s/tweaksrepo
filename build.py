@@ -18,6 +18,9 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+import urllib.error
+import urllib.request
 from email.utils import formatdate
 from pathlib import Path
 from urllib.parse import quote
@@ -265,6 +268,48 @@ def home_page(packages, config, url):
     return page(config["name"], body, "", config, config["description"])
 
 
+# ------------------------------------------------------------- GitHub Releases
+
+def github_get(url, accept):
+    request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "tweak-repo"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        # Unredirected: the token is never passed on to the download host
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def fetch_releases(sources, folder):
+    """Download every .deb attached to the published releases of the source repos."""
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    found = []
+    for source in sources:
+        source = re.sub(r"^https://github\.com/|(\.git)?/?$", "", source.strip())
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", source):
+            fail(f"config.json: '{source}' in github_sources must look like username/repository")
+        try:
+            releases = json.loads(github_get(f"{api}/repos/{source}/releases?per_page=100",
+                                             "application/vnd.github+json"))
+            count = 0
+            for release in releases:
+                if release["draft"] or release["prerelease"]:
+                    continue
+                for asset in release["assets"]:
+                    if asset["name"].lower().endswith(".deb"):
+                        path = folder / f"{asset['id']}_{Path(asset['name']).name}"
+                        path.write_bytes(github_get(asset["url"], "application/octet-stream"))
+                        found.append(path)
+                        count += 1
+        except urllib.error.HTTPError as e:
+            hint = " (wrong name, or a private repository?)" if e.code == 404 else ""
+            fail(f"Could not read releases of {source}: HTTP {e.code}{hint}")
+        except urllib.error.URLError as e:
+            fail(f"Could not reach GitHub for {source}: {e.reason}")
+        print(f"{source}: {count} .deb file(s) in releases")
+    return found
+
+
 # ----------------------------------------------------------------------- build
 
 def images_in(folder):
@@ -338,7 +383,18 @@ def main():
             fail(f"{deb.name} and {seen[key]} have the same package ID, version and "
                  "architecture. Raise the Version or delete one of them.")
         seen[key] = deb.name
-        entries.append((control, deb))
+        entries.append((control, deb.read_bytes()))
+
+    # Then the ones from GitHub Releases; files in debs/ win over identical versions
+    with tempfile.TemporaryDirectory() as temp:
+        for deb in fetch_releases(config.get("github_sources", []), Path(temp)):
+            control = read_control(deb)
+            key = (control["Package"], control["Version"], control["Architecture"])
+            if key in seen:
+                print(f"Skipped {deb.name}: already have {' '.join(key)}")
+                continue
+            seen[key] = deb.name
+            entries.append((control, deb.read_bytes()))
 
     grouped = {}
     for control, _ in entries:
@@ -355,11 +411,10 @@ def main():
 
     # Package index
     stanzas = []
-    for control, deb in entries:
+    for control, data in entries:
         p = by_id[control["Package"]]
         version = control["Version"].replace(":", ".")
         filename = f"{control['Package']}_{version}_{control['Architecture']}.deb"
-        data = deb.read_bytes()
         (OUT / "debs" / filename).write_bytes(data)
         fields = {k: v for k, v in control.items()
                   if k.lower() not in ("depiction", "sileodepiction", "icon")}
