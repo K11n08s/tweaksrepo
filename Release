@@ -1,0 +1,17 @@
+Origin: tweaksRepo
+Label: tweaksRepo
+Suite: stable
+Version: 1.0
+Codename: ios
+Architectures: iphoneos-arm64
+Components: main
+Description: Jailbreak tweaks for iOS
+Date: Thu, 24 Dec 2026 11:19:46 UTC
+MD5Sum:
+ e100a86023ab88a73e483ba6222e21b4 513 Packages
+ 047e4cb53d144af24d98107a3712da52 367 Packages.gz
+ 055d4876c985cba0977d061044b0dd45 411 Packages.bz2
+SHA256:
+ 608f16090b9ca353ed116da18adb23709271a4f34eaf0fa0cd5819e2ded92fd3 513 Packages
+ 1ec0a8aef8911a9bf7eea0b0f6adc925e73f0d9edd3081c0a9acf179122e8643 367 Packages.gz
+ 6f55f8be56772e4e728e846c686f7e7149936de10140a2b05a9c5dea681a3ae0 411 Packages.bz2
